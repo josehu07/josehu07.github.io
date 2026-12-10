@@ -7,7 +7,7 @@ categories: Technical
 enable_math: "enable"
 ---
 
-Leases are a powerful and widely-used primitive in distributed systems, but what are they really? Let's understand learn how leases work and, through a pleasant journey, learn how to apply leases to optimize linearizable consensus reads. We will derive the Bodega protocol at the end -- the state-of-the-art protocol that allows linearizable read at any client-nearest replica (anywhere) with minimal write interruption (anytime).
+Leases are a powerful and widely-used primitive in distributed systems, but what are they really? Let's learn how leases work and, through a pleasant journey, learn how to apply leases to optimize linearizable consensus reads. We will derive the Bodega protocol at the end -- the state-of-the-art protocol that allows linearizable read at any client-nearest replica (anywhere) with minimal write interruption (anytime).
 
 ## Lease, and What to Expect?
 
@@ -26,16 +26,16 @@ For a better version of this walkthrough, visit [https://bodega-consensus.com](h
 
 ## 01. Standard One-to-One Leasing (one-to-one)
 
-The base primitive: one grantor promises one grantee.
+The simplest case is one grantor making a promise to one grantee.
 
-One *invariant* holds at all times: the grantor expires the lease no earlier than the grantee does, so the grantee never believes on a lease the grantor has dropped.
+One *invariant* must always hold: the grantor expires the lease no earlier than the grantee does. This way, the grantee never trusts a lease that the grantor has already dropped.
 
-Lease only requires *bounded clock drift* between the two sides, i.e., the speed of time flowing does not differ by more than `t_Δ`.
+Leases only assume *bounded clock drift* between the two sides, i.e., their clocks tick at rates that differ by no more than `t_Δ`.
 
-How do we hold the invariant true without synchronized timestamps? Via messages. Two phases:
+How do we maintain the invariant without synchronized clocks? Through messages, in two phases:
 
-1. **Guard** (once). Tames the unknown delay of the first message -- the grantee accepts the first renewal only inside a self-imposed window, letting the grantor bound expiry before any reply.
-2. **Renew** (steady state). The lease starts on the first renewal (if received timely before guard expiry); a renew exchange loop at sub-timeout intervals keeps the lease alive.
+1. **Guard** (once). The first message can take arbitrarily long to arrive, so the grantee only accepts the first renewal within a self-imposed guard window. This lets the grantor bound the expiry before hearing any reply.
+2. **Renew** (steady state). The lease starts at the first renewal, if it arrives before the guard expires. After that, the grantor keeps the lease alive by renewing at intervals shorter than the timeout.
 
 Example -- Lease established and kept alive:
 
@@ -45,7 +45,7 @@ Example -- Guard msg/reply missing, not established:
 
 ![Guard msg/reply missing, not established](/assets/img/lease-101-one-to-one-guard-reply-lost.gif)
 
-Lease ends at either when the grantor proactively *revokes* it, or when renewals don't arrive before expiry -- the expiration mechanism makes lease failure-resilient.
+A lease ends either when the grantor proactively *revokes* it, or when renewals stop arriving before expiry. Expiration is what lets leases tolerate failures.
 
 Example -- Proactively revoked by grantor:
 
@@ -55,93 +55,93 @@ Example -- Failure on the link, lease expires:
 
 ![Failure on the link, lease expires](/assets/img/lease-101-one-to-one-renew-replies-lost.gif)
 
-Notice the grantor-side timer dance: every renewal it sends pessimistically *extends* grantor's expiry (in case the reply never comes back), and upon receiving the reply it *tightens* expiry calculation back to the confirmed receipt.
+Notice how the grantor adjusts its timer: when sending a renewal, it pessimistically *extends* its expiry in case the reply never comes back; when the reply arrives, it *tightens* the expiry back to match the confirmed receipt.
 
 ## 02. The Lease Manager Pattern (one-to-many)
 
-A common way to deploy the primitive in a distributed system is to have a dedicated *lease manager* entity that holds the authority to grant leases, handing them out to nodes as they request them. Each grant is just an independent instance of the one-to-one primitive.
+A common way to use this primitive in a distributed system is through a dedicated *lease manager*, which holds the authority to grant leases and hands them out to nodes upon request. Each grant is an independent instance of the one-to-one primitive.
 
 Example -- Manager hands grants to 1,2 then 2,3:
 
 ![Manager hands grants to 1,2 then 2,3](/assets/img/lease-101-lease-manager-handover.gif)
 
-Distributed lock managers are a common example of application of this pattern. But, what about for consensus, how can leases help there?
+Distributed lock managers are a typical example of this pattern. But how can leases help with consensus?
 
 ## 03. Classic Leader Leases (all-to-one)
 
-Every node acts as a grantor and leases the one node it thinks is leader (which may be self). A *majority* of those promises becomes a cluster-wide guarantee.
+Every node acts as a grantor and leases the node it believes is the leader (possibly itself). Once a *majority* of nodes make that promise to the same node, it becomes a cluster-wide guarantee.
 
-The primitive is unchanged -- only the aggregate pattern. Each node grants to the latest leader it knows (after revoking any previous lease). Once a leader holds a majority number of grants (`⌈n/2⌉`, counting its own), it is provably the only one: the **stable leader**.
+The primitive stays the same; only the pattern changes. Each node grants to the latest leader it knows of, after revoking any previous lease. A leader holding grants from a majority (`⌈n/2⌉`, counting its own) is provably the only such leader, called the **stable leader**.
 
-Two majorities must overlap, and the shared node never promises two leaders at once. Majority intersection, applied to leases.
+This is because any two majorities overlap in at least one node, and that node never promises to two leaders at once.
 
 Example -- Every node leases their believed leader:
 
 ![Every node leases their believed leader](/assets/img/lease-101-leader-leases.gif)
 
-The payoff: the stable leader knows every latest commit, so it can serve reads from its local state directly -- a linearizable read becomes a local check, not a network quorum.
+The stable leader knows every latest commit, so it can serve reads directly from its local state. A linearizable read then needs only a local check instead of a round trip to a quorum.
 
-However, this convenience is only at the leader, not at any other replica nodes that clients may be closer to. A big improvement to regular quorum-mandatory consensus reads nonetheless, but not exploiting clients' location affinity fully.
+However, only the leader gets this benefit, not the other replicas that clients may be closer to. It is still a big improvement over regular consensus reads, which always need a quorum, but it doesn't take full advantage of where the clients are.
 
-- **Pro:** Leases sit off the critical path of consensus; writes never interrupt stable leadership.
-- **Con:** Only leadership is protected, so only the sole stable leader acquires local read power.
+- **Pro:** Leases stay off the critical path of consensus, so writes never interrupt stable leadership.
+- **Con:** Leases protect leadership only, so only the stable leader can read locally.
 
 ## 04. Quorum Read Leases (all-to-many)
 
-One local reader is limiting. Hand the privilege to any *chosen subset* of nodes instead -- picked per object, so each object's frequent readers can serve its reads locally [^1].
+Having only one local reader is limiting. Quorum leases instead give the privilege to a *chosen subset* of nodes, picked per object, so that the nodes reading an object most often can serve those reads locally [^1].
 
-The promise is new in kind -- not “you are the leader” but “I won't accept writes to this object without notifying you first and revoking” -- a **read lease**. A grantee reads locally once a majority grant it ∧ its latest known write is in committed status; that write's value can be used.
+The promise is of a different kind here. Instead of “you are the leader”, a **read lease** says “I won't accept writes to this object without notifying you and revoking first”. A grantee can read locally once it holds grants from a majority ∧ its latest known write is committed; it then returns that write's value.
 
 Example -- A chosen subset of nodes hold read leases:
 
 ![A chosen subset of nodes hold read leases](/assets/img/lease-101-quorum-leases.gif)
 
-What happens upon a write? The trick: lease revocation rides the write's accept messages. A write already needs a majority quorum; we include all the grantees in it as an additional requirement, and their ordinary accept-replies *double as* the lease revocation notification -- no extra trip.
+What happens when a write comes in? Lease revocation is folded into the write's accept messages. A write needs a majority quorum anyway; we additionally require all grantees to be in it, so that their ordinary accept replies *double as* the revocation notification, with no extra round trip.
 
-The downside of read lease semantic: any write to a leased object *disrupts* its local reads and tears the leases down, forcing re-establishment and causing local intervals of degradation.
+The downside of read leases is that any write to a leased object *disrupts* its local reads: the leases are torn down and must be re-established, and reads are slower in the meantime.
 
 Example -- Write folds lease logic and disrupts read leases:
 
 ![Write folds lease logic and disrupts read leases](/assets/img/lease-101-quorum-leases-write-disruption.gif)
 
-- **Pro:** Local reads possible at a a configurable subset of nodes, exploiting read locality.
-- **Con:** Lease logic is coupled to consensus serving, and any write disrupts local reads.
+- **Pro:** A configurable subset of nodes can read locally, taking advantage of read locality.
+- **Con:** Lease logic is coupled with consensus, and any write disrupts local reads.
 
 ## 05. Roster Leases: New, Simple, and Powerful (all-to-all)
 
-The culminating pattern, simple but powerful. Decouple *who takes part* in leasing from *what a lease protects*. Everyone takes part, exchanging leases in an **all-to-all** pattern, via logical messages [^2].
+The last pattern is simple but powerful. It decouples *who takes part* in leasing from *what a lease protects*. Everyone takes part: nodes exchange leases in an **all-to-all** pattern, via logical messages [^2].
 
-What the leases protect is a simple piece of cluster metadata -- a **roster**: who is the leader ∧ who are the *responders* (i.e., local readers) per object. Roster is tagged by the ballot number as `⟨bal, ros⟩`.
+What the leases protect is a small piece of cluster metadata called the **roster**: who the leader is ∧ who the *responders* (i.e., local readers) are for each object. A roster is tagged with a ballot number, as `⟨bal, ros⟩`.
 
-A lease now says “we agree on the roster”. Every node is both grantor and grantee, exchanging the primitive with every peer. Once a node holds a majority (`⌈n/2⌉`), that majority agrees on its `⟨bal, ros⟩` -- so at most one such **stable roster** can exist, the precondition for local reads *anywhere*.
+A lease now says “we agree on the roster”. Every node is both a grantor and a grantee, running the primitive with every peer. Once a node holds grants from a majority (`⌈n/2⌉`), that majority agrees on its `⟨bal, ros⟩`, so at most one such **stable roster** can exist. This is the precondition for local reads *anywhere*.
 
-Being about metadata, the promise isn't disrupted by writes. Reads can therefore go local *anytime*, not just in write-quiet windows.
+Since the promise is about metadata, writes don't disrupt it. Reads can thus be local *anytime*, not only when there are no writes.
 
 Example -- All-to-all leasing on a roster metadata:
 
 ![All-to-all leasing on a roster metadata](/assets/img/lease-101-roster-leases.gif)
 
-That decoupling is the philosophy, combining both pros and avoiding both cons. But roster leases is only half the story -- the other half is how to integrate it with consensus with minimal tension. That co-design is Bodega.
+This decoupling keeps the pros of both earlier patterns without their cons. But roster leases are only half the story; the other half is how to integrate them with consensus smoothly. That co-design is Bodega.
 
 ## 06. Bodega: Roster Leases and Consensus Co-designed
 
-Co-designs consensus serving around the roster. A responder serves reads locally if a majority grant it ∧ it is a responder according to the current roster ∧ its latest known write is in committed status. Write requires gathering accepts from responders and broadcasts commit notifications.
+Bodega designs the consensus protocol around the roster. A responder serves a read locally if it holds grants from a majority ∧ it is a responder in the current roster ∧ its latest known write is committed. A write must gather accepts from the responders, and then broadcasts commit notifications.
 
-Reads stay local through writes. The lease traffic is nearly free too: it *piggybacks on the heartbeats* that consensus replicas already exchange.
+Reads stay local even during writes. The leases also add almost no traffic, as they *piggyback on the heartbeats* that consensus replicas already exchange.
 
-Two more subtleties keep local reads honest and efficient:
+Two more details keep local reads correct and efficient:
 
-1. Latest slot not yet committed: Rather than an outright rejection, Bodega **optimistically holds** the read, anchors it on that slot, and answers it the moment it receives the commit notification for that slot (a bounded, often brief wait; the best strategy possible).
-2. A newly-joined responder doesn't always have an *up-to-date* consensus log: Let each initial lease message carry the grantor's highest accepted slot, so a responder starts localizing reads when its log has caught up to a sufficient point.
+1. When the latest slot is not yet committed: instead of rejecting the read, Bodega **optimistically holds** it on that slot and replies as soon as the slot's commit notification arrives. The wait is bounded and usually short, and this is the best one can do.
+2. When a newly-joined responder's consensus log is not *up-to-date*: each initial lease message carries the grantor's highest accepted slot, and the responder starts serving local reads only after its log has caught up to that point.
 
 | Trait | First seen in |
 | --- | --- |
-| Bounded clock drift assumption only | One-to-one |
-| Fault tolerance via self-healing expiry | One-to-one |
-| Off the critical path leases on role (anytime) | Leader Leases |
+| Assumes only bounded clock drift | One-to-one |
+| Tolerates failures through expiry | One-to-one |
+| Leases on roles, off the critical path (anytime) | Leader Leases |
 | Configurable set of local readers (anywhere) | Quorum Leases |
 | Decoupled leasing and consensus (anywhere, anytime) | **Roster Leases** |
-| Efficiency via optimistic holding and more (co-design) | **Bodega** |
+| Optimistic holding and other optimizations (co-design) | **Bodega** |
 
 ## References
 
