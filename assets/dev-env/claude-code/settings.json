@@ -7,10 +7,11 @@
     "AWS_PROFILE": "bedrock",
     "AWS_REGION": "us-west-2",
     "CLAUDE_CODE_USE_BEDROCK": "1",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "arn:aws:bedrock:us-east-1:271033481963:inference-profile/us.anthropic.claude-fable-5-2",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "arn:aws:bedrock:us-east-1:271033481963:inference-profile/us.anthropic.claude-sonnet-5-5",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "arn:aws:bedrock:us-east-1:271033481963:inference-profile/us.anthropic.claude-haiku-5-5",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "arn:aws:bedrock:us-east-1:271033481963:inference-profile/us.anthropic.claude-fable-5-2"
+    "ANTHROPIC_DEFAULT_FABLE_MODEL": "arn:aws:bedrock:us-west-2:271033481963:inference-profile/us.anthropic.claude-fable-5-2",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "arn:aws:bedrock:us-west-2:271033481963:inference-profile/us.anthropic.claude-opus-5-5",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "arn:aws:bedrock:us-west-2:271033481963:inference-profile/us.anthropic.claude-sonnet-5-5",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "arn:aws:bedrock:us-west-2:271033481963:inference-profile/us.anthropic.claude-haiku-5-5",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "arn:aws:bedrock:us-west-2:271033481963:inference-profile/us.anthropic.claude-opus-5-5"
   },
   "permissions": {
     "defaultMode": "bypassPermissions",
@@ -125,5 +126,6 @@
     }
   },
   "alwaysThinkingEnabled": true,
-  "skipDangerousModePermissionPrompt": true
+  "skipDangerousModePermissionPrompt": true,
+  "prefersReducedMotion": true
 }

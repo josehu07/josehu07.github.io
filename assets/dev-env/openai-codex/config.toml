@@ -1,4 +1,4 @@
-model = "openai.gpt-6-astra"
+model = "openai.gpt-6.2-astra"
 model_provider = "amazon-bedrock"
 forced_login_method = "api"
 
@@ -51,3 +51,11 @@ TOOL_PERSONALIZATION_ROLLOUT_PERCENTAGE = '100'
 TOOL_PERSONALIZATION_ENABLED = 'true'
 TOOL_PERSONALIZATION_MIN_EXECUTIONS = '0'
 TOOL_PERSONALIZATION_TRAINING_DAYS = '0'
+
+[tui.effects]
+shimmer = false
+starfield = false
+welcome = false
+effort = false
+progress = true
+title = false
