@@ -13,7 +13,7 @@ permalink: /blogs.html
 
 # Blogs
 
-Occasionally, I write down what I learned, what I thought, what surprised me, and what I wanted to remember. I've been sloppy on these blogs, but still trying my best to keep up!
+Occasionally, I write down what I learned, what I sought, what surprised me, and what I wanted to remember. I've been sloppy on these blogs, but still trying my best to keep up!
 
 <div id="subscribe-to-rss">
   <a class="btn-rss" href="/feed.xml" target="_blank">
