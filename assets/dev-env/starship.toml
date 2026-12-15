@@ -5,7 +5,7 @@
 [time]
 disabled = false
 use_12hr = false
-format = "[╰](bold black) [$time]($style) "
+format = "[╰](#707070) [$time]($style) "
 style = "bright-black"
 time_format = "%H:%M"
 
@@ -15,6 +15,7 @@ style_user = "bold yellow"
 format = "[$user]($style) @ "
 
 [hostname]
+ssh_only = false
 ssh_symbol = " "
 
 # Git & related.
@@ -22,15 +23,18 @@ ssh_symbol = " "
 style = "bold blue"
 
 [git_commit]
+tag_disabled = false
 tag_symbol = " "
 
 [git_branch]
 symbol = " "
 
 [hg_branch]
+disabled = false
 symbol = " "
 
 [fossil_branch]
+disabled = false
 symbol = " "
 
 # Return status.
@@ -49,6 +53,7 @@ charging_symbol = "󰂄 "
 discharging_symbol = "󰂌 "
 unknown_symbol = "󰂃 "
 empty_symbol = "󰂎 "
+paused_symbol = "󱞜 "
 
 [[battery.display]]
 threshold = 20
@@ -56,43 +61,54 @@ threshold = 20
 # Custom icons.
 [aws]
 symbol = " "
-style = "bold black"
+style = "white"
 
 [azure]
+disabled = false
 symbol = " "
-style = "bold black"
+style = "white"
 
 [conda]
 symbol = "🅒 "
-style = "bold black"
+style = "white"
 
 [container]
 symbol = " "
-style = "bold black"
+style = "white"
 
 [docker_context]
 symbol = "󰡨 "
-style = "bold black"
+style = "white"
 
 [gcloud]
 symbol = " "
-style = "bold black"
+style = "white"
 
 [guix_shell]
 symbol = " "
-style = "bold black"
+style = "white"
 
 [kubernetes]
+disabled = false
 symbol = "󱃾 "
-style = "bold black"
+style = "white"
+
+[netns]
+symbol = "󱚿"
+style = "white"
 
 [nix_shell]
 symbol = "󰜗 "
-style = "bold black"
+style = "white"
+
+[openstack]
+symbol = "  "
+style = "white"
 
 [pijul_channel]
+disabled = false
 symbol = " "
-style = "bold black"
+style = "white"
 
 # Useless version info.
 [buf]
@@ -134,7 +150,10 @@ disabled = true
 [erlang]
 disabled = true
 
-[fennel]
+[fortran]
+disabled = true
+
+[gleam]
 disabled = true
 
 [golang]
@@ -164,6 +183,15 @@ disabled = true
 [lua]
 disabled = true
 
+[maven]
+disabled = true
+
+[meson]
+disabled = true
+
+[mojo]
+disabled = true
+
 [nim]
 disabled = true
 
@@ -171,6 +199,9 @@ disabled = true
 disabled = true
 
 [ocaml]
+disabled = true
+
+[odin]
 disabled = true
 
 [opa]
@@ -185,6 +216,9 @@ disabled = true
 [php]
 disabled = true
 
+[pixi]
+disabled = true
+
 [pulumi]
 disabled = true
 
@@ -194,13 +228,16 @@ disabled = true
 [python]
 disabled = true
 
-[rlang]
+[quarto]
 disabled = true
 
 [raku]
 disabled = true
 
 [red]
+disabled = true
+
+[rlang]
 disabled = true
 
 [ruby]
@@ -212,7 +249,13 @@ disabled = true
 [scala]
 disabled = true
 
+[singularity]
+disabled = true
+
 [solidity]
+disabled = true
+
+[spack]
 disabled = true
 
 [swift]
@@ -221,10 +264,19 @@ disabled = true
 [terraform]
 disabled = true
 
+[typst]
+disabled = true
+
 [vagrant]
 disabled = true
 
+[vcsh]
+disabled = true
+
 [vlang]
+disabled = true
+
+[xmake]
 disabled = true
 
 [zig]

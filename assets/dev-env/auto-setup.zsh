@@ -118,6 +118,10 @@ section_header "hushlogin"
 echo "Touching '~/.hushlogin'..."
 touch .hushlogin
 
+# rex server
+section_header "rex-server"
+curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
+
 # starship theme
 section_header "starship"
 mkdir -p .local/bin
@@ -189,6 +193,24 @@ append_to_file .zshrc ". \"\$HOME/.cargo/env\""
 reload_zshrc
 rustup update
 rustup toolchain install nightly
+
+# golang toolchain
+section_header "go-toolchain"
+git clone https://github.com/go-nv/goenv.git $HOME/.goenv
+append_to_file .zshrc ""
+append_to_file .zshrc "# goenv"
+append_to_file .zshrc "export PATH=\$PATH:\$HOME/.goenv/bin:\$HOME/.goenv/shims"
+reload_zshrc
+goenv install latest
+goenv global latest
+
+# rexdiff
+section_header "rexdiff"
+GOPROXY=direct GIT_LFS_SKIP_SMUDGE=1 GOBIN="$HOME/.local/bin" go install github.com/rednafi/rexdiff/cmd/rexdiff@latest
+rexdiff install
+sudo mkdir -p /opt/homebrew/bin
+sudo chown "$(id -u):$(id -g)" /opt/homebrew /opt/homebrew/bin
+ln -s "$(command -v rexdiff)" /opt/homebrew/bin/rexdiff
 
 # btop monitor
 section_header "btop"

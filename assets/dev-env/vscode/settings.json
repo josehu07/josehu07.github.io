@@ -8,6 +8,7 @@
   "window.zoomLevel": 1,
   "workbench.settings.enableNaturalLanguageSearch": false,
   "workbench.commandPalette.experimental.enableNaturalLanguageSearch": false,
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
   "workbench.colorTheme": "Monokai Pro (Filter Spectrum)",
   "workbench.iconTheme": "vira-icons-graphene",
   "workbench.colorCustomizations": {

@@ -46,10 +46,10 @@ Plug 'morhetz/gruvbox'
 Plug 'itchyny/lightline.vim'
 call plug#end()
 
+set termguicolors
 colorscheme gruvbox
 set background=dark
 
 let g:lightline = {
   \ 'colorscheme': 'wombat',
   \ }
-
