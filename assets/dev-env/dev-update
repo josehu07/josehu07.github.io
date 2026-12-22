@@ -1,0 +1,148 @@
+#!/usr/bin/env zsh
+
+
+# dev-update — update environment / packages / dependencies in one go.
+#
+# Detects the OS (macOS, Ubuntu, Amazon Linux) and whether this is a corporate
+# machine (`mwinit` available) or a personal machine. Each step is defined once,
+# together with its precondition, and steps run top to bottom.
+
+
+# ---------- detection ----------
+
+detect_os() {
+  case "$(uname -s)" in
+    Darwin) echo macos ;;
+    Linux)
+      local id=""
+      [[ -r /etc/os-release ]] && id="$(. /etc/os-release && echo "$ID")"
+      case "$id" in
+        ubuntu) echo ubuntu ;;
+        amzn)   echo amazonlinux ;;
+        *)      echo "unknown" ;;
+      esac
+      ;;
+    *) echo "unknown" ;;
+  esac
+}
+OS="$(detect_os)"
+
+macos()       { [[ "$OS" == macos ]] }
+ubuntu()      { [[ "$OS" == ubuntu ]] }
+amazonlinux() { [[ "$OS" == amazonlinux ]] }
+linux()       { ubuntu || amazonlinux }
+corporate()   { command -v mwinit >/dev/null 2>&1 }
+
+macos || linux || {
+  print -P "%F{red}Unsupported OS: $(uname -s)%f" >&2
+  exit 1
+}
+
+if corporate; then MACHINE=corporate; else MACHINE=personal; fi
+print -P "%F{green}Detected: OS=%f$OS%F{green}, machine=%f$MACHINE"
+
+
+# ---------- helpers ----------
+
+typeset -a FAILED
+
+# Print a step header: a blank line, then the name in an open-ended box.
+step() {
+  print
+  print -P "%F{blue}╭${(l:40::─:):-}%f"
+  print -P "%F{blue}│%f %B$1%b"
+  print -P "%F{blue}╰${(l:40::─:):-}%f"
+}
+
+# Print the separator shown above the final summary, in the given color.
+separator() {
+  print
+  print -P "%F{$1}${(l:60::━:):-}%f"
+}
+
+# Print a command, run it, and remember it if it fails (later steps still run).
+run() {
+  print -P "%F{cyan}==> $*%f"
+  "$@" || FAILED+=("$*")
+}
+
+
+# ---------- steps (each runs in order, if its precondition holds) ----------
+
+if macos; then
+  step "brew"
+  run brew update
+  run brew upgrade -y
+  run brew cleanup
+fi
+
+if ubuntu; then
+  step "apt"
+  apt=(sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt -y
+       -o "Dpkg::Options::=--force-confdef"
+       -o "Dpkg::Options::=--force-confold")
+  run $apt update
+  run $apt upgrade
+  run $apt autoclean
+fi
+
+if amazonlinux; then
+  step "dnf"
+  run sudo dnf -y upgrade
+  run sudo dnf -y clean all
+fi
+
+if linux; then
+  step "codex"
+  run codex update
+fi
+
+if linux; then
+  step "claude"
+  run claude update
+fi
+
+step "oh-my-zsh"
+run zsh "${ZSH:-$HOME/.oh-my-zsh}/tools/upgrade.sh"
+
+step "rustup"
+run rustup update
+
+step "uv"
+run uv self update
+
+if corporate; then
+  step "toolbox"
+  run toolbox update
+fi
+
+if corporate && linux; then
+  step "mise"
+  run mise self-update --yes
+fi
+
+if corporate; then
+  step "team agent package"
+  if dir="$(zoxide query agent)"; then
+    print -P "%F{cyan}==> cd $dir%f"
+    (
+      cd "$dir" || exit 1
+      git pull && ./tools/install.sh
+    ) || FAILED+=("agent package update ($dir)")
+  else
+    FAILED+=("zoxide query agent")
+  fi
+fi
+
+
+# ---------- summary ----------
+
+if (( ${#FAILED} )); then
+  separator red >&2
+  print -P "%F{red}✘ Failed steps:%f" >&2
+  printf '  %s\n' "${FAILED[@]}" >&2
+  exit 1
+fi
+
+separator green
+print -P "%F{green}✔ All updates completed.%f"

@@ -32,13 +32,41 @@ non_interactive=false
 
 function section_header {
     local section="$1"
-    echo
-    if [[ $non_interactive == true ]]; then
-        echo "\033[1;35m=> Starting section\033[0m '$section'..."
-    else
-        echo -n "\033[1;35m=> Start section\033[0m '$section'? [Enter] "
+    print
+    print -P "%F{blue}╭${(l:40::─:):-}%f"
+    print -P "%F{blue}│%f %B$section%b"
+    print -P "%F{blue}╰${(l:40::─:):-}%f"
+    if [[ $non_interactive != true ]]; then
+        print -Pn "%F{magenta}Start section?%f [Enter] "
         read response
     fi
+}
+
+function separator {
+    print
+    print -P "%F{$1}${(l:60::━:):-}%f"
+}
+
+function detect_os {
+    case "$(uname -s)" in
+        Darwin) echo macos ;;
+        Linux)
+            local id=""
+            [[ -r /etc/os-release ]] && id="$(. /etc/os-release && echo "$ID")"
+            case "$id" in
+                ubuntu) echo ubuntu ;;
+                amzn)   echo amazonlinux ;;
+                *)      echo "unknown" ;;
+            esac
+            ;;
+        *) echo "unknown" ;;
+    esac
+}
+
+function print_detected {
+    local machine=personal
+    command -v mwinit >/dev/null 2>&1 && machine=corporate
+    print -P "%F{green}Detected: OS=%f$(detect_os)%F{green}, machine=%f$machine"
 }
 
 function reload_zshrc {
@@ -80,6 +108,8 @@ if [[ -n $SHELL ]] && [[ "$(basename $SHELL)" != "zsh" ]]; then
     exit 1
 fi
 
+print_detected
+
 
 # apt installs
 section_header "apt-installs"
@@ -104,6 +134,11 @@ section_header "oh-my-zsh"
 rm -rf ./.oh-my-zsh/
 sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
 reload_zshrc
+
+# dev-update script
+mkdir -p $HOME/.local/bin
+wget https://josehu.com/assets/dev-env/dev-update -O $HOME/.local/bin/dev-update
+chmod +x $HOME/.local/bin/dev-update
 
 # turn off flow control
 section_header "flow-control"
@@ -315,3 +350,6 @@ rtk init --global --auto-patch
 # append_to_file .zshrc ""
 # append_to_file .zshrc "# auto tmux (keep at the bottom of .zshrc)"
 # append_to_file .zshrc "test -z \"\$TMUX\" && (tmux attach || tmux new-session -c \"\$HOME\")"
+
+separator green
+print -P "%F{green}✔ Setup completed.%f Log out and log back in."
